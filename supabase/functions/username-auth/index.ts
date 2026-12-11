@@ -119,6 +119,39 @@ Deno.serve(async (req: Request) => {
       return json({ username: mapping?.username ?? null });
     }
 
+    if (body.action === "rename") {
+      const username = normalizeUsername(body.username);
+      if (!username) return json({ error: "昵称需为 2–24 个字符，且不能包含空格或控制字符。" }, 400);
+
+      const { data: existing, error: lookupError } = await admin
+        .from("username_login_map")
+        .select("username")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (lookupError || !existing) return json({ error: "当前账号尚未设置用户名。" }, 404);
+
+      const usernameKey = username.toLocaleLowerCase("en-US");
+      const { error: updateError } = await admin
+        .from("username_login_map")
+        .update({ username, username_key: usernameKey })
+        .eq("user_id", user.id);
+      if (updateError) {
+        if (updateError.code === "23505") return json({ error: "这个用户名已被使用，请换一个。" }, 409);
+        return json({ error: "修改用户名失败，请稍后重试。" }, 500);
+      }
+
+      const { error: memberError } = await admin
+        .from("workspace_members")
+        .upsert({ user_id: user.id, display_name: username }, { onConflict: "user_id" });
+      if (memberError) {
+        await admin.from("username_login_map")
+          .update({ username: existing.username, username_key: existing.username.toLocaleLowerCase("en-US") })
+          .eq("user_id", user.id);
+        return json({ error: "昵称更新未能同步到空间成员列表，请稍后重试。" }, 500);
+      }
+      return json({ username });
+    }
+
     const username = normalizeUsername(body.username);
     if (!username) return json({ error: "昵称需为 2–24 个字符，且不能包含空格或控制字符。" }, 400);
 
