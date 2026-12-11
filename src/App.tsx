@@ -119,11 +119,49 @@ function App() {
     event.preventDefault()
     if (!supabase) return
     setBusy(true); setAuthError('')
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-    if (error) setAuthError(error.message)
+    const { data, error } = await supabase.functions.invoke('username-auth', {
+      body: { action: 'login', username: username.trim(), password },
+    })
+    if (error || !data?.session) {
+      setAuthError(data?.error ?? '用户名或密码不正确，请检查后重试。')
+    } else {
+      const { error: sessionError } = await supabase.auth.setSession(data.session)
+      if (sessionError) setAuthError('登录会话创建失败，请重试。')
+    }
     setBusy(false)
   }
-  const signOut = async () => { await supabase?.auth.signOut(); setMemo(null); setMessages([]); setTasks([]) }
+  const activateAccount = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!supabase) return
+    setBusy(true); setAuthError('')
+    const { error } = await supabase.auth.signInWithPassword({ email: activationEmail.trim(), password })
+    if (error) {
+      setAuthError(error.message.toLowerCase().includes('email not confirmed')
+        ? '邮箱尚未验证，请先打开验证邮件并点击确认链接。'
+        : '邮箱或密码不正确，请检查后重试。')
+    }
+    setBusy(false)
+  }
+  const claimUsername = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!supabase || !user) return
+    setBusy(true); setAuthError('')
+    const { data, error } = await supabase.functions.invoke('username-auth', {
+      body: { action: 'claim', username: username.trim() },
+    })
+    if (error || !data?.username) {
+      setAuthError(data?.error ?? '设置用户名失败，请换一个昵称或稍后重试。')
+    } else {
+      setCurrentUsername(data.username)
+      setMemberMap(previous => ({ ...previous, [user.id]: data.username }))
+    }
+    setBusy(false)
+  }
+  const signOut = async () => {
+    await supabase?.auth.signOut()
+    setCurrentUsername(null); setMemo(null); setMessages([]); setTasks([])
+    setUsername(''); setPassword(''); setAuthError(''); setAuthMode('login')
+  }
 
   const sendMessage = async (event: FormEvent) => {
     event.preventDefault()
@@ -160,10 +198,12 @@ function App() {
   const onlineNames = useMemo(() => Object.values(memberMap), [memberMap])
   if (!supabase) return <div className="setup"><div className="setup-card"><div className="brand-mark">♡</div><h1>Our Space</h1><p>还差最后一步：配置网站连接信息。</p><code>VITE_SUPABASE_URL</code><code>VITE_SUPABASE_PUBLISHABLE_KEY</code><p>请在 Cloudflare Pages 的环境变量中填写 Supabase 项目 URL 和 Publishable key，然后重新部署。</p></div></div>
   if (loading) return <div className="loading">正在打开我们的空间…</div>
-  if (!session) return <div className="auth-shell"><div className="auth-card"><div className="brand-mark">♡</div><p className="eyebrow">A LITTLE PLACE FOR TWO</p><h1>我们的空间</h1><p className="muted">只属于两个人的共享角落。</p><form onSubmit={signIn}><label>邮箱地址<input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" required /></label><label>密码<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></label>{authError && <p className="error">{authError}</p>}<button className="primary full" disabled={busy}>{busy ? '正在登录…' : '进入我们的空间'}</button></form><p className="footnote">此空间仅限受邀账号访问，不开放公开注册。</p></div></div>
+  if (session && profileLoading) return <div className="loading">正在确认你的空间身份…</div>
+  if (session && !currentUsername) return <div className="auth-shell"><div className="auth-card"><div className="brand-mark">♡</div><p className="eyebrow">ONE LAST STEP</p><h1>设置你的昵称</h1><p className="muted">这个昵称也是你以后登录时使用的用户名，会显示在留言和共同事项中。</p><form onSubmit={claimUsername}><label>你的昵称<input type="text" value={username} onChange={e => setUsername(e.target.value)} minLength={2} maxLength={24} autoComplete="nickname" placeholder="设置一个独一无二的昵称" required /></label>{authError && <p className="error">{authError}</p>}<button className="primary full" disabled={busy || username.trim().length < 2}>{busy ? '正在保存…' : '确认并进入空间'}</button></form><p className="footnote">2–24 个字符，不可包含空格。设置后将作为登录用户名。</p></div></div>
+  if (!session) return <div className="auth-shell"><div className="auth-card"><div className="brand-mark">♡</div><p className="eyebrow">A LITTLE PLACE FOR TWO</p><h1>我们的空间</h1><p className="muted">只属于两个人的共享角落。</p>{authMode === 'login' ? <form onSubmit={signIn}><label>用户名<input type="text" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" placeholder="输入你的昵称" required /></label><label>密码<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></label>{authError && <p className="error">{authError}</p>}<button className="primary full" disabled={busy || !username.trim() || !password}>{busy ? '正在登录…' : '进入我们的空间'}</button><button type="button" className="auth-switch" onClick={() => { setAuthMode('activate'); setAuthError(''); setPassword('') }}>首次使用？先用邮箱和密码激活账号</button></form> : <form onSubmit={activateAccount}><label>注册时使用的邮箱<input type="email" value={activationEmail} onChange={e => setActivationEmail(e.target.value)} autoComplete="email" required /></label><label>原账号密码<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></label>{authError && <p className="error">{authError}</p>}<button className="primary full" disabled={busy || !activationEmail.trim() || !password}>{busy ? '正在验证…' : '验证并继续设置昵称'}</button><button type="button" className="auth-switch" onClick={() => { setAuthMode('login'); setAuthError(''); setPassword('') }}>返回用户名登录</button></form>}<p className="footnote">首次激活仅需一次邮箱和原密码；设置昵称后，以后只需用户名和密码登录。</p></div></div>
 
   return <div className="app-shell">
-    <header className="topbar"><a className="brand" href="#"><span className="brand-mark small">♡</span><span><b>Our Space</b><small>我们的小小空间</small></span></a><div className="top-right"><span className="online-dot" /> <span className="online-label">空间成员 · {onlineNames.length} 位</span><span className="user-label">{memberMap[user?.id ?? ''] ?? user?.email}</span><button className="ghost" onClick={signOut}>退出</button></div></header>
+    <header className="topbar"><a className="brand" href="#"><span className="brand-mark small">♡</span><span><b>Our Space</b><small>我们的小小空间</small></span></a><div className="top-right"><span className="online-dot" /> <span className="online-label">空间成员 · {onlineNames.length} 位</span><span className="user-label">{currentUsername ?? '空间成员'}</span><button className="ghost" onClick={signOut}>退出</button></div></header>
     <div className="layout"><aside className="sidebar"><p className="side-heading">SHARED SPACE</p><button className={tab==='memo'?'nav-item active':'nav-item'} onClick={()=>setTab('memo')}><span>✎</span> 共享备忘录</button><button className={tab==='messages'?'nav-item active':'nav-item'} onClick={()=>setTab('messages')}><span>♡</span> 私人留言板 <i>{messages.length}</i></button><button className={tab==='tasks'?'nav-item active':'nav-item'} onClick={()=>setTab('tasks')}><span>☑</span> 共同事项 <i>{tasks.filter(t=>!t.is_completed).length}</i></button><div className="sidebar-note"><span>✧</span><p>把想说的话、想做的事，都留在这里。</p></div><div className="member-box"><p className="side-heading">SPACE MEMBERS</p>{Object.entries(memberMap).map(([id,name])=><div className="member" key={id}><span className="avatar">{name.slice(0,1)}</span>{name}{id===user?.id?'（你）':''}</div>)}</div></aside>
     <main className="main">
       {tab==='memo' && <section className="panel memo-panel"><div className="section-top"><div><p className="eyebrow">OUR SHARED NOTE</p><h1>共享备忘录</h1><p className="muted">想到什么就写下来，内容会自动保存并同步。</p></div><span className="save-status">{memoState}</span></div><input className="memo-title" value={memoTitle} onChange={e=>setMemoTitle(e.target.value)} placeholder="给这份备忘录起个标题" /><textarea className="memo-editor" value={memoText} onChange={e=>setMemoText(e.target.value)} placeholder="在这里写下你们想共同记录的内容……" /><div className="memo-meta">最后修改：{memo?.updated_at ? new Date(memo.updated_at).toLocaleString() : '—'}{memo?.updated_by ? ' · '+(memberMap[memo.updated_by] ?? '成员') : ''}</div></section>}
