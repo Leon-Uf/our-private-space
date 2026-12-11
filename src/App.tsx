@@ -53,6 +53,10 @@ function App() {
       if (error) setAuthError('暂时无法读取账号资料，请刷新页面重试。')
       else setCurrentUsername(data?.username ?? null)
       setProfileLoading(false)
+    }).catch(() => {
+      if (!active) return
+      setAuthError('网络连接失败，请刷新页面重试。')
+      setProfileLoading(false)
     })
     return () => { active = false }
   }, [session?.access_token])
