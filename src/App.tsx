@@ -14,9 +14,13 @@ type Tab = 'memo' | 'messages' | 'tasks'
 function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
-  const [email, setEmail] = useState('')
+  const [authMode, setAuthMode] = useState<'login' | 'activate'>('login')
+  const [username, setUsername] = useState('')
+  const [activationEmail, setActivationEmail] = useState('')
   const [password, setPassword] = useState('')
   const [authError, setAuthError] = useState('')
+  const [currentUsername, setCurrentUsername] = useState<string | null>(null)
+  const [profileLoading, setProfileLoading] = useState(false)
   const [tab, setTab] = useState<Tab>('memo')
   const [memberMap, setMemberMap] = useState<Record<string, string>>({})
   const [memo, setMemo] = useState<Memo | null>(null)
@@ -38,6 +42,20 @@ function App() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
     return () => listener.subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    if (!supabase || !session) { setCurrentUsername(null); return }
+    let active = true
+    setCurrentUsername(null)
+    setProfileLoading(true)
+    supabase.functions.invoke('username-auth', { body: { action: 'profile' } }).then(({ data, error }) => {
+      if (!active) return
+      if (error) setAuthError('暂时无法读取账号资料，请刷新页面重试。')
+      else setCurrentUsername(data?.username ?? null)
+      setProfileLoading(false)
+    })
+    return () => { active = false }
+  }, [session?.access_token])
 
   const loadAll = useCallback(async (currentUser: User) => {
     if (!supabase) return
@@ -69,21 +87,21 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (user) void loadAll(user)
-  }, [user, loadAll])
+    if (user && currentUsername) void loadAll(user)
+  }, [user, currentUsername, loadAll])
 
   useEffect(() => {
-    if (!supabase || !user) return
+    if (!supabase || !user || !currentUsername) return
     const channel = supabase.channel('our-space-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'shared_memos' }, () => { void loadAll(user) })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => { void loadAll(user) })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => { void loadAll(user) })
       .subscribe()
     return () => { void supabase.removeChannel(channel) }
-  }, [user, loadAll])
+  }, [user, currentUsername, loadAll])
 
   useEffect(() => {
-    if (!supabase || !user || !memo) return
+    if (!supabase || !user || !currentUsername || !memo) return
     const timer = window.setTimeout(async () => {
       setMemoState('保存中…')
       const { error } = await supabase.from('shared_memos').update({
@@ -95,7 +113,7 @@ function App() {
       if (error) console.error(error)
     }, 700)
     return () => window.clearTimeout(timer)
-  }, [memoTitle, memoText, memo?.id, user])
+  }, [memoTitle, memoText, memo?.id, user, currentUsername])
 
   const signIn = async (event: FormEvent) => {
     event.preventDefault()
