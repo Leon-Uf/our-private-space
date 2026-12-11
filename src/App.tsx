@@ -21,6 +21,9 @@ function App() {
   const [authError, setAuthError] = useState('')
   const [currentUsername, setCurrentUsername] = useState<string | null>(null)
   const [profileLoading, setProfileLoading] = useState(false)
+  const [renameOpen, setRenameOpen] = useState(false)
+  const [renameValue, setRenameValue] = useState('')
+  const [renameError, setRenameError] = useState('')
   const [tab, setTab] = useState<Tab>('memo')
   const [memberMap, setMemberMap] = useState<Record<string, string>>({})
   const [memo, setMemo] = useState<Memo | null>(null)
@@ -161,6 +164,25 @@ function App() {
     }
     setBusy(false)
   }
+  const renameUsername = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!supabase || !user || !renameValue.trim()) return
+    setBusy(true); setRenameError('')
+    const { data, error } = await supabase.functions.invoke('username-auth', {
+      body: { action: 'rename', username: renameValue.trim() },
+    })
+    if (error || !data?.username) {
+      setRenameError(data?.error ?? '修改失败，请稍后重试。')
+    } else {
+      setCurrentUsername(data.username)
+      setMemberMap(previous => ({ ...previous, [user.id]: data.username }))
+      setRenameOpen(false)
+      setRenameValue('')
+      setRenameError('')
+    }
+    setBusy(false)
+  }
+
   const signOut = async () => {
     await supabase?.auth.signOut()
     setCurrentUsername(null); setMemo(null); setMessages([]); setTasks([])
@@ -207,7 +229,8 @@ function App() {
   if (!session) return <div className="auth-shell"><div className="auth-card"><div className="brand-mark">♡</div><p className="eyebrow">A LITTLE PLACE FOR TWO</p><h1>我们的空间</h1><p className="muted">只属于两个人的共享角落。</p>{authMode === 'login' ? <form onSubmit={signIn}><label>用户名<input type="text" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" placeholder="输入你的昵称" required /></label><label>密码<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></label>{authError && <p className="error">{authError}</p>}<button className="primary full" disabled={busy || !username.trim() || !password}>{busy ? '正在登录…' : '进入我们的空间'}</button><button type="button" className="auth-switch" onClick={() => { setAuthMode('activate'); setAuthError(''); setPassword('') }}>首次使用？先用邮箱和密码激活账号</button></form> : <form onSubmit={activateAccount}><label>注册时使用的邮箱<input type="email" value={activationEmail} onChange={e => setActivationEmail(e.target.value)} autoComplete="email" required /></label><label>原账号密码<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></label>{authError && <p className="error">{authError}</p>}<button className="primary full" disabled={busy || !activationEmail.trim() || !password}>{busy ? '正在验证…' : '验证并继续设置昵称'}</button><button type="button" className="auth-switch" onClick={() => { setAuthMode('login'); setAuthError(''); setPassword('') }}>返回用户名登录</button></form>}<p className="footnote">首次激活仅需一次邮箱和原密码；设置昵称后，以后只需用户名和密码登录。</p></div></div>
 
   return <div className="app-shell">
-    <header className="topbar"><a className="brand" href="#"><span className="brand-mark small">♡</span><span><b>Our Space</b><small>我们的小小空间</small></span></a><div className="top-right"><span className="online-dot" /> <span className="online-label">空间成员 · {onlineNames.length} 位</span><span className="user-label">{currentUsername ?? '空间成员'}</span><button className="ghost" onClick={signOut}>退出</button></div></header>
+    <header className="topbar"><a className="brand" href="#"><span className="brand-mark small">♡</span><span><b>Our Space</b><small>我们的小小空间</small></span></a><div className="top-right"><span className="online-dot" /> <span className="online-label">空间成员 · {onlineNames.length} 位</span><span className="user-label">{currentUsername ?? '空间成员'}</span><button className="ghost rename-trigger" onClick={() => { setRenameValue(currentUsername ?? ''); setRenameError(''); setRenameOpen(true) }}>修改昵称</button><button className="ghost" onClick={signOut}>退出</button></div></header>
+    {renameOpen && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setRenameOpen(false) }}><section className="rename-modal" role="dialog" aria-modal="true" aria-labelledby="rename-title"><button className="modal-close" type="button" onClick={() => setRenameOpen(false)} aria-label="关闭">×</button><p className="eyebrow">YOUR PROFILE</p><h2 id="rename-title">修改昵称</h2><p className="muted">修改后，登录用户名以及留言、成员列表中的显示名称都会同步更新。</p><form onSubmit={renameUsername}><label>新的昵称<input autoFocus type="text" value={renameValue} onChange={e => setRenameValue(e.target.value)} minLength={2} maxLength={24} placeholder="输入新的昵称" required /></label>{renameError && <p className="error">{renameError}</p>}<div className="modal-actions"><button type="button" className="secondary" onClick={() => setRenameOpen(false)}>取消</button><button className="primary" disabled={busy || renameValue.trim().length < 2}>{busy ? '正在保存…' : '保存昵称'}</button></div></form><p className="footnote">2–24 个字符，不可包含空格；昵称必须唯一。</p></section></div>}
     <div className="layout"><aside className="sidebar"><p className="side-heading">SHARED SPACE</p><button className={tab==='memo'?'nav-item active':'nav-item'} onClick={()=>setTab('memo')}><span>✎</span> 共享备忘录</button><button className={tab==='messages'?'nav-item active':'nav-item'} onClick={()=>setTab('messages')}><span>♡</span> 私人留言板 <i>{messages.length}</i></button><button className={tab==='tasks'?'nav-item active':'nav-item'} onClick={()=>setTab('tasks')}><span>☑</span> 共同事项 <i>{tasks.filter(t=>!t.is_completed).length}</i></button><div className="sidebar-note"><span>✧</span><p>把想说的话、想做的事，都留在这里。</p></div><div className="member-box"><p className="side-heading">SPACE MEMBERS</p>{Object.entries(memberMap).map(([id,name])=><div className="member" key={id}><span className="avatar">{name.slice(0,1)}</span>{name}{id===user?.id?'（你）':''}</div>)}</div></aside>
     <main className="main">
       {tab==='memo' && <section className="panel memo-panel"><div className="section-top"><div><p className="eyebrow">OUR SHARED NOTE</p><h1>共享备忘录</h1><p className="muted">想到什么就写下来，内容会自动保存并同步。</p></div><span className="save-status">{memoState}</span></div><input className="memo-title" value={memoTitle} onChange={e=>setMemoTitle(e.target.value)} placeholder="给这份备忘录起个标题" /><textarea className="memo-editor" value={memoText} onChange={e=>setMemoText(e.target.value)} placeholder="在这里写下你们想共同记录的内容……" /><div className="memo-meta">最后修改：{memo?.updated_at ? new Date(memo.updated_at).toLocaleString() : '—'}{memo?.updated_by ? ' · '+(memberMap[memo.updated_by] ?? '成员') : ''}</div></section>}
