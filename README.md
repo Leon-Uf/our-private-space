@@ -20,7 +20,7 @@ A private shared space for two people, with a shared memo, message board, and sh
 ## Private accounts and username login
 - Public sign-ups remain disabled. The two existing Auth users are allowlisted in `public.workspace_invites`.
 - Each person verifies their existing email and uses the one-time “首次使用” activation flow with their original email/password.
-- Each person then claims a unique 2–24 character username. That username is also their display name.
+- Each person then claims a unique 2–24 character username. That username is also their display name and can be changed later from the app header.
 - Future sign-ins use username + password. The original email remains private in Supabase Auth for verification and account recovery.
 - `public.username_login_map` and `public.workspace_invites` have RLS enabled and no browser-role table grants. Only the username-auth Edge Function uses the server-side secret key to access them.
 - The Edge Function validates the user's Auth JWT for profile/claim actions and only permits pre-allowlisted account IDs. Never expose the Supabase secret/service-role key in the browser or repository.
