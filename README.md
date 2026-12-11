@@ -17,19 +17,13 @@ A private shared space for two people, with a shared memo, message board, and sh
 2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
 3. Run `npm install`, then `npm run dev`.
 
-## Create the two private accounts
-In Supabase Dashboard → Authentication → Users, create two users with email and password. Keep public sign-ups disabled. Copy both user UUIDs, then run this SQL in SQL Editor (replace the example values):
-
-```sql
-insert into public.workspace_members (user_id, display_name)
-values
-  ('FIRST_USER_UUID', '你的昵称'),
-  ('SECOND_USER_UUID', '对方昵称')
-on conflict (user_id) do update
-set display_name = excluded.display_name;
-```
-
-Only users listed in `public.workspace_members` can read shared workspace data due to the RLS policies. The browser app intentionally has no public sign-up form.
+## Private accounts and username login
+- Public sign-ups remain disabled. The two existing Auth users are allowlisted in `public.workspace_invites`.
+- Each person verifies their existing email and uses the one-time “首次使用” activation flow with their original email/password.
+- Each person then claims a unique 2–24 character username. That username is also their display name.
+- Future sign-ins use username + password. The original email remains private in Supabase Auth for verification and account recovery.
+- `public.username_login_map` and `public.workspace_invites` have RLS enabled and no browser-role table grants. Only the username-auth Edge Function uses the server-side secret key to access them.
+- The Edge Function validates the user's Auth JWT for profile/claim actions and only permits pre-allowlisted account IDs. Never expose the Supabase secret/service-role key in the browser or repository.
 
 ## Deploy with Cloudflare Pages
 1. In Cloudflare Dashboard, open Workers & Pages → Create → Pages → Connect to Git.
@@ -41,7 +35,7 @@ Only users listed in `public.workspace_members` can read shared workspace data d
 5. Deploy. In Supabase → Authentication → URL Configuration, set the Cloudflare Pages URL as Site URL and add it to Redirect URLs.
 
 ## Current first version
-- Email/password sign-in
+- Username/password sign-in (one-time email/password activation for existing accounts)
 - Shared memo with automatic save and revision capture in the database
 - Message board with replies and author-only deletion
 - Shared tasks with due dates and completion toggles
