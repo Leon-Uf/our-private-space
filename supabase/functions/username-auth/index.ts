@@ -97,7 +97,7 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  if (body.action === "claim" || body.action === "profile") {
+  if (body.action === "claim" || body.action === "profile" || body.action === "rename") {
     const authResult = await getAuthenticatedUser(req);
     if (!authResult.user) return json({ error: authResult.error ?? "未授权。" }, 401);
     const user = authResult.user;
