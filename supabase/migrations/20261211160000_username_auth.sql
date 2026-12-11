@@ -23,8 +23,4 @@ alter table public.username_login_map enable row level security;
 revoke all on table public.username_login_map from public, anon, authenticated;
 grant all on table public.username_login_map to service_role;
 
-insert into public.workspace_invites (user_id)
-values
- ('6c4d479d-fd6f-493e-81f7-12fc395c25f0'::uuid),
- ('a9eb3fbc-774f-432e-84c5-b23777ee5a9f'::uuid)
-on conflict (user_id) do nothing;
+-- Add invited Auth user UUIDs to workspace_invites separately in the private project.
