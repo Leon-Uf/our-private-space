@@ -4,3 +4,17 @@
 
 .auth-switch{display:block;width:100%;margin-top:15px;border:0;background:transparent;color:#a17e6d;font-size:11px;padding:8px;text-decoration:underline;text-underline-offset:3px}
 .auth-switch:hover{color:#795846}
+
+.rename-trigger{color:#a17e6d;border:1px solid #eee5dc;border-radius:18px;padding:7px 12px}
+.rename-trigger:hover{background:#f5eee8;color:#795846}
+.modal-backdrop{position:fixed;inset:0;z-index:20;background:#39332f66;backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px}
+.rename-modal{position:relative;width:min(100%,430px);background:#fffdf9;border:1px solid #eee8df;border-radius:20px;padding:34px;box-shadow:0 22px 70px #35271f30;animation:modal-in .18s ease-out}
+.rename-modal h2{font-size:23px;font-weight:600;color:#514a43;margin:0 0 9px}
+.rename-modal .muted{margin-bottom:24px}
+.rename-modal label{display:block;font-size:11px;color:#827a70}
+.rename-modal input{display:block;width:100%;margin-top:8px;border:1px solid #e9e3da;border-radius:10px;padding:12px 13px;outline-color:#c9a99a;background:#fff;font-size:13px;color:#514d46}
+.modal-close{position:absolute;right:18px;top:15px;border:0;background:transparent;color:#a79d92;font-size:24px}
+.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
+.secondary{border:1px solid #e8e1d8;background:#fff;color:#8b8176;border-radius:10px;padding:10px 17px;font-size:12px}
+@keyframes modal-in{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:760px){.rename-trigger{padding:6px 9px;font-size:11px}.rename-modal{padding:29px 22px}}
