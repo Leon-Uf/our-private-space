@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { createClient, type Session, type User } from '@supabase/supabase-js'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -97,7 +97,7 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [memoTitle, memoText, memo?.id, user])
 
-  const signIn = async (event: React.FormEvent) => {
+  const signIn = async (event: FormEvent) => {
     event.preventDefault()
     if (!supabase) return
     setBusy(true); setAuthError('')
@@ -107,7 +107,7 @@ function App() {
   }
   const signOut = async () => { await supabase?.auth.signOut(); setMemo(null); setMessages([]); setTasks([]) }
 
-  const sendMessage = async (event: React.FormEvent) => {
+  const sendMessage = async (event: FormEvent) => {
     event.preventDefault()
     if (!supabase || !user || !messageText.trim()) return
     setBusy(true)
@@ -121,7 +121,7 @@ function App() {
     const { error } = await supabase.from('messages').update({ deleted_at: new Date().toISOString() }).eq('id', id).eq('author_id', user.id)
     if (error) alert('删除失败：' + error.message); else void loadAll(user)
   }
-  const addTask = async (event: React.FormEvent) => {
+  const addTask = async (event: FormEvent) => {
     event.preventDefault()
     if (!supabase || !user || !taskTitle.trim()) return
     const { error } = await supabase.from('tasks').insert({ title: taskTitle.trim(), due_at: taskDue ? new Date(taskDue).toISOString() : null, created_by: user.id })
@@ -145,7 +145,7 @@ function App() {
   if (!session) return <div className="auth-shell"><div className="auth-card"><div className="brand-mark">♡</div><p className="eyebrow">A LITTLE PLACE FOR TWO</p><h1>我们的空间</h1><p className="muted">只属于两个人的共享角落。</p><form onSubmit={signIn}><label>邮箱地址<input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" required /></label><label>密码<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></label>{authError && <p className="error">{authError}</p>}<button className="primary full" disabled={busy}>{busy ? '正在登录…' : '进入我们的空间'}</button></form><p className="footnote">此空间仅限受邀账号访问，不开放公开注册。</p></div></div>
 
   return <div className="app-shell">
-    <header className="topbar"><a className="brand" href="#"><span className="brand-mark small">♡</span><span><b>Our Space</b><small>我们的小小空间</small></span></a><div className="top-right"><span className="online-dot" /> <span className="online-label">已连接 · {onlineNames.length} 位成员</span><span className="user-label">{memberMap[user?.id ?? ''] ?? user?.email}</span><button className="ghost" onClick={signOut}>退出</button></div></header>
+    <header className="topbar"><a className="brand" href="#"><span className="brand-mark small">♡</span><span><b>Our Space</b><small>我们的小小空间</small></span></a><div className="top-right"><span className="online-dot" /> <span className="online-label">空间成员 · {onlineNames.length} 位</span><span className="user-label">{memberMap[user?.id ?? ''] ?? user?.email}</span><button className="ghost" onClick={signOut}>退出</button></div></header>
     <div className="layout"><aside className="sidebar"><p className="side-heading">SHARED SPACE</p><button className={tab==='memo'?'nav-item active':'nav-item'} onClick={()=>setTab('memo')}><span>✎</span> 共享备忘录</button><button className={tab==='messages'?'nav-item active':'nav-item'} onClick={()=>setTab('messages')}><span>♡</span> 私人留言板 <i>{messages.length}</i></button><button className={tab==='tasks'?'nav-item active':'nav-item'} onClick={()=>setTab('tasks')}><span>☑</span> 共同事项 <i>{tasks.filter(t=>!t.is_completed).length}</i></button><div className="sidebar-note"><span>✧</span><p>把想说的话、想做的事，都留在这里。</p></div><div className="member-box"><p className="side-heading">SPACE MEMBERS</p>{Object.entries(memberMap).map(([id,name])=><div className="member" key={id}><span className="avatar">{name.slice(0,1)}</span>{name}{id===user?.id?'（你）':''}</div>)}</div></aside>
     <main className="main">
       {tab==='memo' && <section className="panel memo-panel"><div className="section-top"><div><p className="eyebrow">OUR SHARED NOTE</p><h1>共享备忘录</h1><p className="muted">想到什么就写下来，内容会自动保存并同步。</p></div><span className="save-status">{memoState}</span></div><input className="memo-title" value={memoTitle} onChange={e=>setMemoTitle(e.target.value)} placeholder="给这份备忘录起个标题" /><textarea className="memo-editor" value={memoText} onChange={e=>setMemoText(e.target.value)} placeholder="在这里写下你们想共同记录的内容……" /><div className="memo-meta">最后修改：{memo?.updated_at ? new Date(memo.updated_at).toLocaleString() : '—'}{memo?.updated_by ? ' · '+(memberMap[memo.updated_by] ?? '成员') : ''}</div></section>}
